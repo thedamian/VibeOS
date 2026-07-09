@@ -1,5 +1,7 @@
 # Vibe OS
 
+This is My interpretation of what the great Steve Sanderson presented at the last Microsoft Build 2026 conference.
+
 A Windows 95 style desktop in the browser where **every application is imagined
 by an LLM in real time**. Click Start ("Vibe OS"), open Calculator, Notepad,
 Paint — or search for any app you can dream of — and the LLM generates the UI
