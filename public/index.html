@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vibe OS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ============ BOOT SCREEN ============ -->
+  <div id="boot-screen">
+    <div id="boot-bios">
+      <pre id="boot-bios-text"></pre>
+    </div>
+    <div id="boot-splash" class="hidden">
+      <div class="splash-sky">
+        <div class="splash-clouds"></div>
+        <div class="splash-logo">
+          <div class="splash-flag">
+            <div class="flag-pane red"></div>
+            <div class="flag-pane green"></div>
+            <div class="flag-pane blue"></div>
+            <div class="flag-pane yellow"></div>
+          </div>
+          <div class="splash-title">
+            <span class="splash-vibe">VIBE</span><span class="splash-os">OS</span>
+            <div class="splash-sub">The operating system that imagines itself</div>
+          </div>
+        </div>
+      </div>
+      <div class="splash-bottom">
+        <div class="splash-bar"><div class="splash-bar-slider"></div></div>
+      </div>
+    </div>
+    <div id="boot-click" class="hidden">
+      <div class="boot-click-box">Click anywhere to start Vibe&nbsp;OS</div>
+    </div>
+  </div>
+
+  <!-- ============ DESKTOP ============ -->
+  <div id="desktop" class="hidden">
+    <div id="desktop-icons"></div>
+    <div id="windows-layer"></div>
+
+    <!-- Start menu -->
+    <div id="start-menu" class="hidden">
+      <div class="start-menu-side"><span>Vibe&nbsp;OS&nbsp;95</span></div>
+      <div class="start-menu-items" id="start-menu-items"></div>
+    </div>
+
+    <!-- Taskbar -->
+    <div id="taskbar">
+      <button id="start-button" class="v-btn">
+        <span class="start-flag">
+          <span class="sf red"></span><span class="sf green"></span><span class="sf blue"></span><span class="sf yellow"></span>
+        </span>
+        <b>Vibe OS</b>
+      </button>
+      <div class="taskbar-divider"></div>
+      <div id="taskbar-windows"></div>
+      <div id="taskbar-tray">
+        <span id="tray-speaker" title="Volume">🔊</span>
+        <span id="tray-clock">12:00 PM</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="sound.js"></script>
+  <script src="windows.js"></script>
+  <script src="apps.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
