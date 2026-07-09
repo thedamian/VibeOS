@@ -6,7 +6,12 @@ import { parse, HTMLElement } from "node-html-parser";
 dotenv.config();
 
 const OPENAI_APIKEY = process.env.OPENAI_APIKEY;
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o";
+// Split models: a strong model imagines initial UIs; a fast mini model handles
+// the frequent per-click diff calls (and search) for much lower latency.
+const MODEL_OPEN =
+  process.env.OPENAI_MODEL_OPEN || process.env.OPENAI_MODEL || "gpt-4o";
+const MODEL_INTERACT =
+  process.env.OPENAI_MODEL_INTERACT || process.env.OPENAI_MODEL || MODEL_OPEN;
 const PORT = Number(process.env.PORT) || 3000;
 
 if (!OPENAI_APIKEY) {
@@ -53,18 +58,17 @@ setInterval(() => {
 // ---------------------------------------------------------------------------
 
 // gpt-5 family accepts these and they cut latency massively; older models
-// 400 on them. Detect once and stop sending after the first rejection.
-let speedParamsSupported = true;
+// 400 on them. Track rejection per model and stop sending after the first.
+const speedParamsRejected = new Set<string>();
 
-async function openAIStream(messages: ChatMessage[]): Promise<globalThis.Response> {
+async function openAIStream(
+  model: string,
+  messages: ChatMessage[]
+): Promise<globalThis.Response> {
   const makeBody = (withSpeedParams: boolean) => {
-    const body: Record<string, unknown> = {
-      model: OPENAI_MODEL,
-      messages,
-      stream: true,
-    };
+    const body: Record<string, unknown> = { model, messages, stream: true };
     if (withSpeedParams) {
-      body.reasoning_effort = "low"; // gpt-5.5 rejects "minimal"
+      body.reasoning_effort = "low"; // gpt-5 family rejects "minimal"
       body.verbosity = "low";
     }
     return JSON.stringify(body);
@@ -80,10 +84,11 @@ async function openAIStream(messages: ChatMessage[]): Promise<globalThis.Respons
       body: bodyStr,
     });
 
-  let res = await call(makeBody(speedParamsSupported));
-  if (!res.ok && res.status === 400 && speedParamsSupported) {
-    speedParamsSupported = false;
-    console.log("model rejected speed params; retrying without them");
+  const useSpeedParams = !speedParamsRejected.has(model);
+  let res = await call(makeBody(useSpeedParams));
+  if (!res.ok && res.status === 400 && useSpeedParams) {
+    speedParamsRejected.add(model);
+    console.log(`${model} rejected speed params; retrying without them`);
     res = await call(makeBody(false));
   }
   if (!res.ok || !res.body) {
@@ -308,8 +313,8 @@ app.post("/api/search", async (req: Request, res: Response) => {
     ];
     const t0 = Date.now();
     let text = "";
-    for await (const d of contentDeltas(await openAIStream(messages))) text += d;
-    console.log(`search "${query}" took ${Date.now() - t0}ms`);
+    for await (const d of contentDeltas(await openAIStream(MODEL_OPEN, messages))) text += d;
+    console.log(`search "${query}" [${MODEL_OPEN}] took ${Date.now() - t0}ms`);
     const cleaned = stripFences(text.trim());
     const start = cleaned.indexOf("{");
     const parsed = JSON.parse(cleaned.slice(start >= 0 ? start : 0));
@@ -338,7 +343,7 @@ app.post("/api/app/open", async (req: Request, res: Response) => {
 
   try {
     const t0 = Date.now();
-    const upstream = await openAIStream(messages);
+    const upstream = await openAIStream(MODEL_OPEN, messages);
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders();
@@ -349,7 +354,9 @@ app.post("/api/app/open", async (req: Request, res: Response) => {
       res.write(delta);
     }
     res.end();
-    console.log(`open ${appId} ("${appName}") took ${Date.now() - t0}ms, ${raw.length} chars`);
+    console.log(
+      `open ${appId} ("${appName}") [${MODEL_OPEN}] took ${Date.now() - t0}ms, ${raw.length} chars`
+    );
 
     const html = sanitizeHtml(stripFences(raw.trim()));
     sessions.set(appId, {
@@ -389,7 +396,7 @@ app.post("/api/app/interact", async (req: Request, res: Response) => {
 
   try {
     const t0 = Date.now();
-    const upstream = await openAIStream(session.messages);
+    const upstream = await openAIStream(MODEL_INTERACT, session.messages);
     res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders();
@@ -441,7 +448,7 @@ app.post("/api/app/interact", async (req: Request, res: Response) => {
 
     res.end();
     console.log(
-      `interact ${appId} click=${clicked.id}: first op ${firstOpMs}ms, done ${Date.now() - t0}ms, ${opsEmitted} ops, turn ${session.turns + 1}`
+      `interact ${appId} click=${clicked.id} [${MODEL_INTERACT}]: first op ${firstOpMs}ms, done ${Date.now() - t0}ms, ${opsEmitted} ops, turn ${session.turns + 1}`
     );
 
     session.messages.push({ role: "assistant", content: raw });
@@ -467,5 +474,7 @@ app.delete("/api/app/:appId", (req: Request, res: Response) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Vibe OS running at http://localhost:${PORT}  (model: ${OPENAI_MODEL})`);
+  console.log(
+    `Vibe OS running at http://localhost:${PORT}  (open/search: ${MODEL_OPEN}, interact: ${MODEL_INTERACT})`
+  );
 });
