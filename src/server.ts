@@ -12,7 +12,7 @@ const MODEL_OPEN =
   process.env.OPENAI_MODEL_OPEN || process.env.OPENAI_MODEL || "gpt-4o";
 const MODEL_INTERACT =
   process.env.OPENAI_MODEL_INTERACT || process.env.OPENAI_MODEL || MODEL_OPEN;
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 3001;
 
 if (!OPENAI_APIKEY) {
   console.error("FATAL: OPENAI_APIKEY is not set in .env");
